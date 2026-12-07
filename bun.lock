@@ -14,7 +14,7 @@
         "elysia": "^1.4.19",
         "elysia-oauth2": "^2.1.0",
         "highlight.js": "^11.11.1",
-        "slidesk": "^2.26.1",
+        "slidesk": "^2.26.2",
         "tar": "^7.5.2",
         "yaml": "^2.8.2",
         "zod": "^4.4.3",
@@ -800,7 +800,7 @@
 
     "sisteransi": ["sisteransi@2.0.1", "", {}, "sha512-Xeg0ma58PRiVJnAZKotI4Re8LKcjRIvle3ynYviPguyb7NVYgMqnhCf0zQxxkKj26vxL0ZPsC9cicDyRDeZbwA=="],
 
-    "slidesk": ["slidesk@2.26.1", "", { "dependencies": { "@clack/prompts": "^1.8.1", "clipse": "^0.2.3", "html-minifier-terser": "^7.2.0", "qrcode": "^1.5.4" }, "peerDependencies": { "typescript": "^7.0.2" }, "bin": { "slidesk": "bin/index.js" } }, "sha512-iD3x12SF6GxpaDUtp1PjXQmX3lyOntTpPiTrn0P2iTeovF4YyWWFth7jv5K6yMYJMh8/jAb+lPW90HWI5lOF6A=="],
+    "slidesk": ["slidesk@2.26.2", "", { "dependencies": { "@clack/prompts": "^1.8.1", "clipse": "^0.2.3", "html-minifier-terser": "^7.2.0", "qrcode": "^1.5.4" }, "peerDependencies": { "typescript": "^7.0.2" }, "bin": { "slidesk": "bin/index.js" } }, "sha512-NDiPcrfl2lkGZifK4OTW1aNEKSBVILepaCncrTsipdStGT8ozbALa1gc6Ft4+zB2bZugdChzadjwiKqhqqm94g=="],
 
     "sonner": ["sonner@2.0.7", "", { "peerDependencies": { "react": "^18.0.0 || ^19.0.0 || ^19.0.0-rc", "react-dom": "^18.0.0 || ^19.0.0 || ^19.0.0-rc" } }, "sha512-W6ZN4p58k8aDKA4XPcx2hpIQXBRAgyiWVkYhT7CvK6D3iAu7xjvVyhQHg2/iaKJZ1XVJ4r7XuwGL+WGEK37i9w=="],
 
