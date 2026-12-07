@@ -64,6 +64,13 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: "/playground",
+        lazy: page(
+          () => import("@/routes/PlaygroundPage"),
+          (m) => <m.PlaygroundPage />,
+        ),
+      },
+      {
         path: "/users",
         lazy: page(
           () => import("@/routes/UsersPage"),
