@@ -11,6 +11,7 @@ import hosted from "./routes/hosted";
 import install from "./routes/install";
 import login from "./routes/login";
 import me from "./routes/me";
+import playground from "./routes/playground";
 import profile from "./routes/profile";
 import pushtotalk from "./routes/pushtotalk";
 import search from "./routes/search";
@@ -55,6 +56,7 @@ const app = new Elysia()
   .use(addons)
   .use(search)
   .use(install)
+  .use(playground)
   .use(
     // Exposes the addon hub to AI agents at /mcp (same port). Discovery-only;
     // install_addon returns the command for the client to run locally.
