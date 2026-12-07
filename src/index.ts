@@ -8,6 +8,7 @@ import addons from "./routes/addons";
 import auth from "./routes/auth";
 import exit from "./routes/exit";
 import hosted from "./routes/hosted";
+import install from "./routes/install";
 import login from "./routes/login";
 import me from "./routes/me";
 import profile from "./routes/profile";
@@ -53,6 +54,7 @@ const app = new Elysia()
   .use(addonPage)
   .use(addons)
   .use(search)
+  .use(install)
   .use(
     // Exposes the addon hub to AI agents at /mcp (same port). Discovery-only;
     // install_addon returns the command for the client to run locally.
