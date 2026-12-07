@@ -1,8 +1,7 @@
-import { Resvg } from "@resvg/resvg-js";
 import { Elysia } from "elysia";
 import findForOg from "../database/addon/findForOg";
 import { HOST } from "../services/env";
-import { ogSvg } from "../services/og-image";
+import { ogPng, ogSvg } from "../services/og-image";
 
 const authorizedKinds = ["plugin", "component", "theme", "template"];
 
@@ -115,21 +114,7 @@ const addonPage = new Elysia({ prefix: "/a" })
       }
 
       const svg = ogSvg(kind, data.slug, data.userSlug, avatarDataUri);
-      const resvg = new Resvg(svg, {
-        fitTo: { mode: "width", value: 1200 },
-        font: {
-          loadSystemFonts: true,
-          defaultFontFamily: "sans-serif",
-          sansSerifFamily: "sans-serif",
-        },
-      });
-      const png = resvg.render().asPng();
-
-      set.headers = {
-        "Content-Type": "image/png",
-        "Cache-Control": "public, max-age=86400",
-      };
-      return new Response(png);
+      return ogPng(svg);
     },
   );
 

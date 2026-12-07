@@ -1,3 +1,5 @@
+import { Resvg } from "@resvg/resvg-js";
+
 const logoSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 256 256">
   <circle cx="149.95" cy="72.23" r="36.22" fill="none" stroke="#999" stroke-width="14"/>
   <ellipse cx="128" cy="163.51" fill="none" stroke="#999" stroke-width="14" rx="88.25" ry="56.48"/>
@@ -66,7 +68,7 @@ export function ogSvg(
 
   <g transform="translate(60, 55)">
     ${logoSvg}
-    <text x="62" y="38" fill="#ffffff" font-family="DejaVu Sans" font-size="28" font-weight="bold">SliDesk<text fill="#ffffff" font-weight="normal">.link</text></text>
+    <text x="62" y="38" fill="#ffffff" font-family="DejaVu Sans" font-size="28" font-weight="bold">SliDesk<tspan font-weight="normal">.link</tspan></text>
   </g>
 
   <g transform="translate(60, 160)">
@@ -88,3 +90,83 @@ export function ogSvg(
   <text x="1120" y="580" text-anchor="end" fill="#ffffff" font-family="DejaVu Sans" font-size="16">slidesk.link</text>
 </svg>`;
 }
+
+/** Escape text for an XML or HTML attribute / text node. */
+export const escapeXml = (text: string) =>
+  text.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ] as string,
+  );
+
+/** Split `text` into at most `max` lines of about `width` characters. */
+const wrap = (text: string, width: number, max: number) => {
+  const lines: string[] = [];
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const last = lines.length - 1;
+    if (last >= 0 && `${lines[last]} ${word}`.length <= width)
+      lines[last] = `${lines[last]} ${word}`;
+    else lines.push(word);
+  }
+  if (lines.length > max)
+    lines.splice(
+      max - 1,
+      Infinity,
+      truncate(lines.slice(max - 1).join(" "), width),
+    );
+  return lines.map((line) => truncate(line, width));
+};
+
+/** The preview of a hosted talk, or of the site: its title, big. */
+export function talkOgSvg(
+  title: string,
+  footer = "Presented with SliDesk · slidesk.link",
+): string {
+  const lines = wrap(title, 26, 3);
+  const top = 330 - (lines.length - 1) * 40;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f0f1a"/>
+      <stop offset="100%" stop-color="#1a1a2e"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1200" height="4" fill="#2dd4bf"/>
+  <g transform="translate(60, 55)">
+    ${logoSvg}
+    <text x="62" y="38" fill="#ffffff" font-family="DejaVu Sans" font-size="28" font-weight="bold">SliDesk<tspan font-weight="normal">.link</tspan></text>
+  </g>
+  ${lines
+    .map(
+      (line, i) =>
+        `<text x="80" y="${top + i * 80}" fill="#ffffff" font-family="DejaVu Sans" font-size="64" font-weight="bold">${escapeXml(line)}</text>`,
+    )
+    .join("\n  ")}
+  <line x1="80" y1="${top + lines.length * 80 - 30}" x2="300" y2="${top + lines.length * 80 - 30}" stroke="#2dd4bf" stroke-width="3" stroke-linecap="round"/>
+  <text x="1120" y="580" text-anchor="end" fill="#ffffff" font-family="DejaVu Sans" font-size="20">${escapeXml(footer)}</text>
+</svg>`;
+}
+
+/** Render an OG svg to a 1200px wide PNG response, cached a day. */
+export const ogPng = (svg: string) =>
+  new Response(
+    new Resvg(svg, {
+      fitTo: { mode: "width", value: 1200 },
+      font: {
+        loadSystemFonts: true,
+        defaultFontFamily: "sans-serif",
+        sansSerifFamily: "sans-serif",
+      },
+    })
+      .render()
+      .asPng(),
+    {
+      headers: {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=86400",
+      },
+    },
+  );
