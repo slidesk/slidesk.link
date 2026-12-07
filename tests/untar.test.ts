@@ -42,4 +42,12 @@ describe("untar", () => {
       untar(new Blob(["nope"]), join(root, "bad")),
     ).rejects.toThrow();
   });
+
+  test("refuses an archive that unpacks past the limit", async () => {
+    const bomb = await gz({ "zeros.txt": "0".repeat(1_000_000) });
+    expect(bomb.size).toBeLessThan(10_000);
+    await expect(untar(bomb, join(root, "bomb"), 100_000)).rejects.toThrow(
+      "unpacks past",
+    );
+  });
 });

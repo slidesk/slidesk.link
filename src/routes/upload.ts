@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import { Elysia, t } from "elysia";
 import { telegram } from "../api/telegram";
 import addHostedPresentation from "../database/hostedPresentation/add";
@@ -18,6 +19,14 @@ const upload = new Elysia({
     if (count >= 5) return "err: Too many presentations, wait 72h";
     const uuid = Bun.randomUUIDv7();
     const dir = `${process.cwd()}/app/presentations/${uuid}`;
+    try {
+      await untar(body.file, dir);
+    } catch (error) {
+      console.error("extract failed:", error);
+      // a refused archive leaves nothing behind, and takes no slot of the user
+      await rm(dir, { recursive: true, force: true });
+      return new Response("err: Invalid archive", { status: 400 });
+    }
     await addHostedPresentation(uuid, user.id, body.token ?? null);
     await telegram(
       JSON.stringify({
@@ -25,12 +34,6 @@ const upload = new Elysia({
         user: user.slug,
       }),
     );
-    try {
-      await untar(body.file, dir);
-    } catch (error) {
-      console.error("extract failed:", error);
-      return new Response("err: Invalid archive", { status: 400 });
-    }
     return uuid;
   },
   {
