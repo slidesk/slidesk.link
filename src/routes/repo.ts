@@ -16,7 +16,9 @@ const ALLOWED =
   /^([\w-][\w.-]*\/)*([\w-][\w.-]*\.(md|sdf|css|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|mp3|mp4|webm)|[\w-]+\.lang\.json|slidesk\.toml)$/;
 const MAX_FILES = 300;
 const MAX_TALK = 10 * 1024 * 1024;
-const MAX_ARCHIVE = 50 * 1024 * 1024;
+// ponytail: the whole repository is unpacked in memory, MAX_RENDERING at a
+// time; stream the tar and keep only the folder if repositories get bigger
+const MAX_ARCHIVE = 100 * 1024 * 1024;
 
 type Source = { archive: string; dir: string };
 

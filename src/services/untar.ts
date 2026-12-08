@@ -14,7 +14,7 @@ export const gunzip = async (data: Blob | ReadableStream, max: number) => {
     size += r.value.length;
     if (size > max) {
       await reader.cancel();
-      throw new Error(`the archive unpacks past ${max} bytes`);
+      throw new Error(`the archive unpacks past ${max >> 20} MB`);
     }
     chunks.push(r.value);
   }
