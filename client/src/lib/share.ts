@@ -46,3 +46,40 @@ export const decodeTalk = async (encoded: string) => {
     return undefined;
   }
 };
+
+export type TalkFiles = Record<string, string>;
+
+/**
+ * The #fragment of a talk: `md=` for its main.md alone, as the first links
+ * were, else `files=` for all of its files.
+ */
+export const fragmentOf = async (files: TalkFiles) => {
+  const names = Object.keys(files);
+  return names.length === 1 && names[0] === "main.md"
+    ? `md=${await encodeTalk(files["main.md"])}`
+    : `files=${await encodeTalk(JSON.stringify(files))}`;
+};
+
+/** The files of a talk shared in a #fragment, or undefined when there is none. */
+export const talkOf = async (fragment: string) => {
+  const params = new URLSearchParams(fragment.replace(/^#/, ""));
+  const md = params.get("md");
+  if (md) {
+    const markdown = await decodeTalk(md);
+    return markdown === undefined ? undefined : { "main.md": markdown };
+  }
+  const encoded = params.get("files");
+  const json = encoded ? await decodeTalk(encoded) : undefined;
+  try {
+    const files: unknown = json ? JSON.parse(json) : undefined;
+    // a link written by hand: only names and texts, with a main.md
+    if (
+      files &&
+      typeof files === "object" &&
+      Object.values(files).every((v) => typeof v === "string") &&
+      typeof (files as TalkFiles)["main.md"] === "string"
+    )
+      return files as TalkFiles;
+  } catch {}
+  return undefined;
+};

@@ -1,11 +1,13 @@
-import { Download, Link2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Download, Link2, Plus, X } from "lucide-react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { InstallCommand } from "@/components/InstallCommand";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useDocumentTitle } from "@/lib/hooks/use-document-title";
-import { decodeTalk, encodeTalk } from "@/lib/share";
+import { fragmentOf, type TalkFiles, talkOf } from "@/lib/share";
+import { cn } from "@/lib/utils";
 
 const STARTER = `# My talk
 
@@ -35,45 +37,46 @@ const DELAY = 600;
 
 type Rendered = { url?: string; error?: string };
 
-const render = async (markdown: string): Promise<Rendered> => {
+const render = async (files: TalkFiles): Promise<Rendered> => {
   const res = await fetch("/api/playground/render", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ files: { "main.md": markdown } }),
+    body: JSON.stringify({ files }),
   });
   const body = await res.json().catch(() => ({}));
   return res.ok ? { url: body.url } : { error: body.error ?? res.statusText };
 };
 
-const download = (markdown: string) => {
+const download = (name: string, text: string) => {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(
-    new Blob([markdown], { type: "text/markdown" }),
-  );
-  link.download = "main.md";
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  link.download = name.split("/").pop() ?? name;
   link.click();
   URL.revokeObjectURL(link.href);
 };
 
 export function PlaygroundPage() {
   useDocumentTitle("Playground | SliDesk.link");
-  const [markdown, setMarkdown] = useState<string | undefined>(undefined);
+  const [files, setFiles] = useState<TalkFiles | undefined>(undefined);
+  // the file shown in the editor
+  const [open, setOpen] = useState("main.md");
+  const [newName, setNewName] = useState("");
   const [preview, setPreview] = useState<Rendered>({});
   const [slide, setSlide] = useState(0);
   const latest = useRef(0);
 
   // a shared link opens its talk, otherwise the starter one
   useEffect(() => {
-    const shared = new URLSearchParams(window.location.hash.slice(1)).get("md");
-    if (!shared) return setMarkdown(STARTER);
-    decodeTalk(shared).then((md) => setMarkdown(md ?? STARTER));
+    talkOf(window.location.hash).then((shared) =>
+      setFiles(shared ?? { "main.md": STARTER }),
+    );
   }, []);
 
   useEffect(() => {
-    if (markdown === undefined) return;
+    if (files === undefined) return;
     const call = ++latest.current;
     const timer = setTimeout(async () => {
-      const rendered: Rendered = await render(markdown).catch(() => ({
+      const rendered: Rendered = await render(files).catch(() => ({
         error: "slidesk.link cannot be reached",
       }));
       // an older render coming back late does not replace a newer one
@@ -82,17 +85,39 @@ export function PlaygroundPage() {
         setPreview((p) => (rendered.url ? rendered : { ...p, ...rendered }));
     }, DELAY);
     return () => clearTimeout(timer);
-  }, [markdown]);
+  }, [files]);
 
   // the preview keeps the slide being edited: the slide the cursor is in
-  const follow = (text: string, cursor: number) =>
-    setSlide(
-      Math.max(0, (text.slice(0, cursor).match(/(^|\n)## /g) ?? []).length - 1),
-    );
+  const follow = (text: string, cursor: number) => {
+    if (open === "main.md")
+      setSlide(
+        Math.max(
+          0,
+          (text.slice(0, cursor).match(/(^|\n)## /g) ?? []).length - 1,
+        ),
+      );
+  };
+
+  // the server says which names a talk may hold: a refusal shows as an error
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    const name = newName.trim().replace(/^\/+/, "");
+    if (!name || !files) return;
+    if (!(name in files)) setFiles({ ...files, [name]: "" });
+    setOpen(name);
+    setNewName("");
+  };
+
+  const remove = (name: string) => {
+    if (!files) return;
+    const { [name]: _, ...rest } = files;
+    setFiles(rest);
+    if (open === name) setOpen("main.md");
+  };
 
   const share = async () => {
-    if (markdown === undefined) return;
-    const url = `${window.location.origin}/playground#md=${await encodeTalk(markdown)}`;
+    if (files === undefined) return;
+    const url = `${window.location.origin}/playground#${await fragmentOf(files)}`;
     window.history.replaceState(null, "", url);
     await navigator.clipboard.writeText(url);
     toast.success("Link copied: it holds the whole talk");
@@ -113,27 +138,90 @@ export function PlaygroundPage() {
           </Button>
           <Button
             variant="outline"
-            onClick={() => markdown !== undefined && download(markdown)}
+            onClick={() => files && download(open, files[open] ?? "")}
           >
-            <Download className="mr-2 h-4 w-4" /> main.md
+            <Download className="mr-2 h-4 w-4" /> {open.split("/").pop()}
           </Button>
         </div>
       </div>
 
       <div className="grid min-h-[70vh] gap-4 lg:grid-cols-2">
-        <textarea
-          aria-label="Markdown of the talk"
-          className="min-h-[50vh] resize-none rounded-md border bg-muted/30 p-4 font-mono text-sm leading-relaxed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          spellCheck={false}
-          value={markdown ?? ""}
-          onChange={(e) => {
-            setMarkdown(e.target.value);
-            follow(e.target.value, e.target.selectionStart);
-          }}
-          onSelect={(e) =>
-            follow(e.currentTarget.value, e.currentTarget.selectionStart)
-          }
-        />
+        <div className="flex flex-col gap-2">
+          <div
+            role="tablist"
+            aria-label="Files of the talk"
+            className="flex flex-wrap items-center gap-1"
+          >
+            {Object.keys(files ?? {}).map((name) => (
+              <div
+                key={name}
+                className={cn(
+                  "flex items-center rounded-md border text-xs",
+                  name === open
+                    ? "bg-muted font-medium"
+                    : "text-muted-foreground",
+                )}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={name === open}
+                  className="px-2 py-1 font-mono"
+                  onClick={() => setOpen(name)}
+                >
+                  {name}
+                </button>
+                {name !== "main.md" && (
+                  <button
+                    type="button"
+                    aria-label={`Remove ${name}`}
+                    className="pr-1.5 hover:text-destructive"
+                    onClick={() => remove(name)}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            ))}
+            <form onSubmit={add} className="flex items-center gap-1">
+              <Input
+                aria-label="Name of a new file"
+                placeholder="components/qrcode.mjs"
+                className="h-7 w-52 font-mono text-xs"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+              />
+              <Button
+                type="submit"
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2"
+                aria-label="Add the file"
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+            </form>
+          </div>
+          <textarea
+            aria-label={`Text of ${open}`}
+            className="min-h-[50vh] flex-1 resize-none rounded-md border bg-muted/30 p-4 font-mono text-sm leading-relaxed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            spellCheck={false}
+            value={files?.[open] ?? ""}
+            onChange={(e) => {
+              if (files) setFiles({ ...files, [open]: e.target.value });
+              follow(e.target.value, e.target.selectionStart);
+            }}
+            onSelect={(e) =>
+              follow(e.currentTarget.value, e.currentTarget.selectionStart)
+            }
+          />
+          <p className="text-xs text-muted-foreground">
+            Add the components, themes, templates and plugins of your talk:{" "}
+            <code>components/x.mjs</code>, <code>themes/t/theme.css</code>,{" "}
+            <code>templates/t/t.sdt</code>, <code>plugins/p/plugin.json</code>…
+            Components run in a sandbox: no file, network nor import.
+          </p>
+        </div>
         <div className="flex flex-col gap-2">
           <div className="relative aspect-video w-full overflow-hidden rounded-md border bg-black">
             {preview.url && (
@@ -162,8 +250,8 @@ export function PlaygroundPage() {
         <p className="text-sm text-muted-foreground">
           Speaker view on your phone, the audience following on theirs, exports
           to PDF, PowerPoint or images: install SliDesk, save{" "}
-          <code>main.md</code> in a directory, and run <code>slidesk</code> in
-          it.
+          <code>main.md</code> and the other files in a directory, and run{" "}
+          <code>slidesk</code> in it.
         </p>
         <InstallCommand command="curl -fsSL https://slidesk.link/install.sh | sh" />
       </section>
