@@ -6,7 +6,7 @@ function LogoMark({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 256 256"
-      aria-hidden
+      aria-hidden="true"
       className={className}
       fill="none"
       strokeWidth="14"
