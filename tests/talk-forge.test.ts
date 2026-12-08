@@ -46,7 +46,7 @@ describe("talkIn", () => {
     expect(() => talkIn(["a.md"], "nope")).toThrow("no main.md");
   });
 
-  test("keeps what a talk holds, components included, no other module", () => {
+  test("keeps what a talk holds, components and .json included, no other module", () => {
     const { files } = talkIn(
       [
         "main.md",
@@ -70,7 +70,9 @@ describe("talkIn", () => {
     expect(files.sort()).toEqual([
       "components/c.mjs",
       "main.md",
+      "package.json",
       "plugins/@o__p/foot.html",
+      "plugins/@o__p/other.json",
       "plugins/@o__p/p.js",
       "plugins/@o__p/plugin.json",
       "templates/@o__split/split.js",

@@ -13,10 +13,10 @@ const FORGES: Record<string, Forge> = {
 // a file or folder name; addons are named @owner__name
 const NAME = "[\\w@-][\\w.@-]*";
 // the text of a talk and its pictures, fonts and media; its templates and
-// themes, whose files slidesk lists itself; its plugins and their HTML; its
+// themes, whose files slidesk lists itself; the .json its plugins read; its plugins and their HTML; its
 // components, which run in QuickJS. Nothing else is downloaded
 const ALLOWED = new RegExp(
-  `^(${NAME}/)*(${NAME}\\.(md|sdf|css|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|mp3|mp4|webm)|[\\w-]+\\.lang\\.json|slidesk\\.toml)$` +
+  `^(${NAME}/)*(${NAME}\\.(md|sdf|css|json|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|mp3|mp4|webm)|[\\w-]+\\.lang\\.json|slidesk\\.toml)$` +
     `|^(templates|themes)/(?!(.*/)?plugins/)(${NAME}/)*${NAME}\\.(sdt|js)$` +
     `|^(themes/${NAME}/)?plugins/(${NAME}/)+(plugin\\.json|${NAME}\\.(js|html))$` +
     `|^(themes/${NAME}/)?components/${NAME}\\.mjs$`,

@@ -1,9 +1,10 @@
 // A talk built in the browser has no server to serve its files: its page is
 // made whole, for the srcdoc of a sandboxed iframe. Its stylesheets and scripts
-// are written in it, its pictures, fonts and media become data: URLs.
-// ponytail: what a script fetches itself (a plugin reading a .json) and the
-// speaker view (notes.html, opened by the talk) are not there; a service
-// worker cannot serve a sandboxed frame, a server would have to
+// are written in it, its pictures, fonts and media become data: URLs, and
+// fetch() answers with the other files (a plugin reading its .json).
+// ponytail: XMLHttpRequest, import() and the speaker view (notes.html, opened
+// by the talk) are not served; a service worker cannot serve a sandboxed
+// frame, a server would have to
 
 const TYPES: Record<string, string> = {
   css: "text/css",
@@ -59,11 +60,22 @@ const inlineCss = (
   css: string,
   from: string,
   files: Record<string, Uint8Array>,
+  inlined: Set<string>,
 ) =>
   css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (whole, _q, ref: string) => {
     const path = resolve(ref.trim(), from);
-    return path && files[path] ? `url("${dataUrl(path, files[path])}")` : whole;
+    if (!path || !files[path]) return whole;
+    inlined.add(path);
+    return `url("${dataUrl(path, files[path])}")`;
   });
+
+/**
+ * fetch() of the page, answering a URL of the talk with its file: relative
+ * URLs resolve against the page that holds the frame, its folder stands for
+ * the talk's.
+ */
+const fetchOf = (served: Record<string, string>) =>
+  `<script>{const t=${JSON.stringify(served).replace(/</g, "\\u003c")},d=new URL(".",document.baseURI).href,f=fetch;window.fetch=(i,o)=>{const u=new URL(i instanceof Request?i.url:String(i),document.baseURI).href,p=u.startsWith(d)?decodeURIComponent(u.slice(d.length).split(/[?#]/)[0]):"";return Object.hasOwn(t,p)?f(t[p],o):f(i,o)}}</script>`;
 
 // an attribute of a tag, quoted or not, as minified HTML has them
 const ATTR = (name: string) =>
@@ -77,14 +89,16 @@ const value = (m: RegExpMatchArray) => m[3] ?? m[4] ?? m[5] ?? "";
 export const srcdoc = (files: Record<string, Uint8Array>, slide?: number) => {
   const page = "index.html";
   let html = decoder.decode(files[page] ?? new Uint8Array());
+  const inlined = new Set([page]);
   // stylesheets: written in the page
   html = html.replace(/<link\b[^>]*>/gi, (tag) => {
     const rel = tag.match(ATTR("rel"));
     const href = tag.match(ATTR("href"));
     const path = href && resolve(value(href), page);
     if (!path || !files[path]) return tag;
+    inlined.add(path);
     if (rel && /stylesheet/i.test(value(rel)))
-      return `<style>${inlineCss(decoder.decode(files[path]), path, files)}</style>`;
+      return `<style>${inlineCss(decoder.decode(files[path]), path, files, inlined)}</style>`;
     // a manifest is fetched by the browser, which cannot: left out
     if (rel && /manifest/i.test(value(rel))) return "";
     return tag.replace(
@@ -97,6 +111,7 @@ export const srcdoc = (files: Record<string, Uint8Array>, slide?: number) => {
     const src = attrs.match(ATTR("src"));
     const path = src && resolve(value(src), page);
     if (!path || !files[path]) return tag;
+    inlined.add(path);
     const code = decoder
       .decode(files[path])
       .replace(/<\/script/gi, "<\\/script");
@@ -107,17 +122,26 @@ export const srcdoc = (files: Record<string, Uint8Array>, slide?: number) => {
     /(\s(?:src|data-src|poster)=)("([^"]*)"|'([^']*)'|([^\s>"']+))/gi,
     (whole, attr: string, _v, d, s, u) => {
       const path = resolve(d ?? s ?? u ?? "", page);
-      return path && files[path]
-        ? `${attr}"${dataUrl(path, files[path])}"`
-        : whole;
+      if (!path || !files[path]) return whole;
+      inlined.add(path);
+      return `${attr}"${dataUrl(path, files[path])}"`;
     },
   );
   // url() in the style attributes and <style> of the slides
-  html = inlineCss(html, page, files);
-  return slide === undefined
-    ? html
-    : html.replace(
-        /<head>/i,
-        `<head><script>location.hash=${JSON.stringify(String(slide))}</script>`,
-      );
+  html = inlineCss(html, page, files, inlined);
+  // the files not written in the page, for fetch()
+  const served = Object.fromEntries(
+    Object.keys(files)
+      .filter((path) => !inlined.has(path))
+      .map((path) => [path, dataUrl(path, files[path])]),
+  );
+  const at =
+    slide === undefined
+      ? ""
+      : `<script>location.hash=${JSON.stringify(String(slide))}</script>`;
+  // first in <head>, before the scripts of the talk; a page without one gets it first
+  const head = fetchOf(served) + at;
+  return /<head\b[^>]*>/i.test(html)
+    ? html.replace(/<head\b[^>]*>/i, (tag) => tag + head)
+    : head + html;
 };
