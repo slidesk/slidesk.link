@@ -16,11 +16,13 @@ const NAME = "[\\w@-][\\w.@-]*";
 // the templates and themes, whose files slidesk lists itself, and the plugins
 // of the talk or of a theme: their plugin.json, scripts and HTML (slidesk reads
 // only files of the talk for them, and their scripts run in the sandboxed page
-// only); never a component (.mjs), which runs while the talk is built
+// only); the components of the talk and of its themes, which slidesk runs in
+// QuickJS (no file, network nor process); never another .mjs
 const ALLOWED = new RegExp(
   `^(${NAME}/)*(${NAME}\\.(md|sdf|css|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|mp3|mp4|webm)|[\\w-]+\\.lang\\.json|slidesk\\.toml)$` +
     `|^(templates|themes)/(?!(.*/)?plugins/)(${NAME}/)*${NAME}\\.(sdt|js)$` +
-    `|^(themes/${NAME}/)?plugins/(${NAME}/)+(plugin\\.json|${NAME}\\.(js|html))$`,
+    `|^(themes/${NAME}/)?plugins/(${NAME}/)+(plugin\\.json|${NAME}\\.(js|html))$` +
+    `|^(themes/${NAME}/)?components/${NAME}\\.mjs$`,
 );
 const MAX_FILES = 300;
 // ponytail: up to MAX_KEPT talks this big stay in memory 50 min; cap the

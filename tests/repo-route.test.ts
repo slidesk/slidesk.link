@@ -66,13 +66,14 @@ describe("talkFiles", () => {
     expect(talk.dir).toBe("prez");
     expect(talk.file).toBe("");
     expect(Object.keys(talk.files).sort()).toEqual([
+      "components/c.mjs",
       "img/a.png",
       "main.md",
       "plugins/p/plugin.json",
     ]);
   });
 
-  test("keeps templates, themes and plugins, never a component", async () => {
+  test("keeps templates, themes, plugins and components, no other module", async () => {
     const talk = await talkFiles(
       await gz({
         "r/main.md": "## hi",
@@ -87,11 +88,15 @@ describe("talkFiles", () => {
         "r/plugins/@o__p/other.json": "{}",
         "r/plugins/@o__p/hook.mjs": "",
         "r/components/c.mjs": "",
+        "r/components/sub/c.mjs": "",
+        "r/themes/t/components/d.mjs": "",
+        "r/x.mjs": "",
         "r/x.js": "",
       }),
       "",
     );
     expect(Object.keys(talk.files).sort()).toEqual([
+      "components/c.mjs",
       "main.md",
       "plugins/@o__p/foot.html",
       "plugins/@o__p/p.js",
@@ -99,6 +104,7 @@ describe("talkFiles", () => {
       "templates/@o__split/split.css",
       "templates/@o__split/split.js",
       "templates/@o__split/split.sdt",
+      "themes/t/components/d.mjs",
       "themes/t/plugins/p/p.js",
       "themes/t/theme.css",
     ]);
@@ -162,6 +168,16 @@ describe("GET /render/*", () => {
     expect((await get("/render/github.com/o/plug/plugins/p/p.js")).status).toBe(
       200,
     );
+  });
+
+  test("runs the components of the talk, away from the machine", async () => {
+    forge({
+      "r/main.md": "## hi\n\n!up(shout)",
+      "r/components/up.mjs":
+        "export default (d) => d.replace(/!up\\(([^)]*)\\)/, (_, t) => t.toUpperCase() + typeof process)",
+    });
+    const page = await (await get("/render/github.com/o/comp/")).text();
+    expect(page).toContain("SHOUTundefined");
   });
 
   test("adds the trailing slash the relative URLs need", async () => {

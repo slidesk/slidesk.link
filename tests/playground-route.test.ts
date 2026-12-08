@@ -46,8 +46,79 @@ describe("POST /api/playground/render", () => {
     expect(await (await get(url)).text()).toContain("Salut");
   });
 
-  test("refuses plugins and components", async () => {
-    for (const name of ["plugins/x/plugin.json", "components/x.mjs"]) {
+  test("builds the talk with its plugins", async () => {
+    const res = await post({
+      files: {
+        "main.md": "## a",
+        "plugins/@o__p/plugin.json": JSON.stringify({
+          addScripts: ["plugins/@o__p/p.js"],
+          addHTMLFromFiles: ["plugins/@o__p/foot.html"],
+        }),
+        "plugins/@o__p/p.js": "console.log('p')",
+        "plugins/@o__p/foot.html": "<footer>from plugin</footer>",
+      },
+    });
+    expect(res.status).toBe(200);
+    const { url } = await res.json();
+    const page = await (await get(url)).text();
+    expect(page).toContain("plugins/@o__p/p.js");
+    expect(page).toContain("from plugin");
+    expect((await get(`${url}plugins/@o__p/p.js`)).status).toBe(200);
+  });
+
+  test("builds the talk with its templates and themes", async () => {
+    const res = await post({
+      files: {
+        "main.md": "## a .[#split]\n\nleft",
+        "templates/@o__split/split.sdt": "<div class=tpl>#sd-content#</div>",
+        "templates/@o__split/split.css": ".tpl { color: red }",
+        "themes/@o__t/theme.css": ".theme { color: blue }",
+        "themes/@o__t/theme.js": "console.log('t')",
+      },
+    });
+    expect(res.status).toBe(200);
+    const { url } = await res.json();
+    const page = await (await get(url)).text();
+    expect(page).toContain("themes/@o__t/theme.css");
+    expect(page).toContain("themes/@o__t/theme.js");
+    expect(page).toContain("templates/@o__split/split.css");
+    expect((await get(`${url}themes/@o__t/theme.css`)).status).toBe(200);
+  });
+
+  test("runs the components of the talk and of its themes", async () => {
+    const res = await post({
+      files: {
+        "main.md": "## a\n\n!up(shout) !id()",
+        "components/up.mjs":
+          "export default (d) => d.replace(/!up\\(([^)]*)\\)/, (_, t) => t.toUpperCase() + typeof process)",
+        "themes/t/components/id.mjs":
+          "export default (d) => d.replace('!id()', Bun.randomUUIDv7())",
+      },
+    });
+    expect(res.status).toBe(200);
+    const page = await (await get((await res.json()).url)).text();
+    expect(page).toContain("SHOUTundefined");
+    expect(page).toMatch(/[\da-f]{8}-[\da-f]{4}-7/);
+  });
+
+  test("tells why a component fails", async () => {
+    const res = await post({
+      files: {
+        "main.md": "## a",
+        "components/x.mjs":
+          'import { readFileSync } from "node:fs"; export default () => readFileSync("/etc/passwd", "utf8")',
+      },
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("cannot import");
+  });
+
+  test("refuses other modules and plugin files", async () => {
+    for (const name of [
+      "x.mjs",
+      "components/a/x.mjs",
+      "plugins/x/other.json",
+    ]) {
       const res = await post({ files: { "main.md": "## a", [name]: "{}" } });
       expect(res.status).toBe(400);
       expect((await res.json()).error).toContain(name);

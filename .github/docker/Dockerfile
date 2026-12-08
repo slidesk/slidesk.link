@@ -20,8 +20,11 @@ ENV NODE_ENV=production
 COPY --from=build /usr/src/app/dist-server ./dist-server
 COPY --from=build /usr/src/app/dist-client ./dist-client
 # slidesk/render starts its own file as the process building a talk: it stays
-# outside of the server bundle (self-contained, no dependency of its own)
+# outside of the server bundle, with its one external dependency, QuickJS
+# (@jitl/: its .wasm and their types), which runs the components of a talk
 COPY --from=build /usr/src/app/node_modules/slidesk ./node_modules/slidesk
+COPY --from=build /usr/src/app/node_modules/quickjs-emscripten-core ./node_modules/quickjs-emscripten-core
+COPY --from=build /usr/src/app/node_modules/@jitl ./node_modules/@jitl
 COPY public ./public
 
 # app dir (content folders); owned by bun so the app can write to the content

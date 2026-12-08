@@ -13,7 +13,7 @@
     "elysia": "^1.4.19",
     "elysia-oauth2": "^2.1.0",
     "highlight.js": "^11.11.1",
-    "slidesk": "^2.26.3",
+    "slidesk": "^2.27.0",
     "yaml": "^2.8.2",
     "zod": "^4.4.3"
   },

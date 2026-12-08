@@ -332,8 +332,9 @@ export function HomePage() {
             </li>
             <li>
               Markdown, styles, translations, images, fonts, media, templates,
-              themes and plugins are used; components are not run, nor the
-              server hooks of plugins. Otherwise a new commit shows up within 50
+              themes, plugins and components are used; components run in a
+              sandbox, with no file, network nor import, and the server hooks of
+              plugins are not run. Otherwise a new commit shows up within 50
               minutes.
             </li>
           </ul>

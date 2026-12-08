@@ -3,10 +3,13 @@ import { Elysia, t } from "elysia";
 import render, { type RenderFiles } from "slidesk/render";
 import { isValidUuid } from "../services/paths";
 
-// what a visitor may send: the talk's text, never a plugin or a component,
-// which name files to read or code to run while the talk is built
+// what a visitor may send: the talk's text; its templates and themes, whose
+// files slidesk lists itself; and its plugins' plugin.json, scripts and HTML
+// (slidesk reads only files of the talk for them); scripts run in the
+// sandboxed page only. Its components too, which slidesk runs in QuickJS (no
+// file, network nor process); never another .mjs
 const ALLOWED =
-  /^([\w-]+\/)*[\w-]+\.(md|sdf|css)$|^[\w-]+\.lang\.json$|^slidesk\.toml$/;
+  /^(themes\/[\w@-]+\/)?components\/[\w-]+\.mjs$|^([\w-]+\/)*[\w-]+\.(md|sdf|css)$|^[\w-]+\.lang\.json$|^slidesk\.toml$|^(templates|themes)\/(?!(.*\/)?plugins\/)([\w@-]+\/)*[\w-]+\.(sdt|js|css|md)$|^(themes\/[\w@-]+\/)?plugins\/([\w@-]+\/)+(plugin\.json|[\w-]+\.(js|html|css))$/;
 const MAX_FILES = 50;
 const MAX_BYTES = 256 * 1024;
 // each render is a process: a few at a time, the others are told to retry
@@ -37,7 +40,8 @@ const refusal = (files: Record<string, string>) => {
   const names = Object.keys(files);
   if (names.length > MAX_FILES) return `at most ${MAX_FILES} files`;
   const bad = names.find((name) => !ALLOWED.test(name));
-  if (bad) return `${bad}: only .md, .sdf, .css, .lang.json and slidesk.toml`;
+  if (bad)
+    return `${bad}: only .md, .sdf, .css, .lang.json, slidesk.toml, templates, themes, plugins and components`;
   const size = names.reduce((sum, name) => sum + files[name].length, 0);
   if (size > MAX_BYTES) return `at most ${MAX_BYTES / 1024} KB`;
   return undefined;
