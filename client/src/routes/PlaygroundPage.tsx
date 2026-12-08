@@ -1,5 +1,5 @@
 import { Download, Link2, Plus, X } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { InstallCommand } from "@/components/InstallCommand";
@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDocumentTitle } from "@/lib/hooks/use-document-title";
 import { fragmentOf, type TalkFiles, talkOf } from "@/lib/share";
+import { renderTalk } from "@/lib/talk/render";
+import { srcdoc } from "@/lib/talk/srcdoc";
 import { cn } from "@/lib/utils";
 
 const STARTER = `# My talk
@@ -35,16 +37,14 @@ Share this talk with the **Share** button, then install SliDesk to present it.
 // a render a short while after the last key, not one per key
 const DELAY = 600;
 
-type Rendered = { url?: string; error?: string };
+type Rendered = { files?: Record<string, Uint8Array>; error?: string };
 
 const render = async (files: TalkFiles): Promise<Rendered> => {
-  const res = await fetch("/api/playground/render", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ files }),
-  });
-  const body = await res.json().catch(() => ({}));
-  return res.ok ? { url: body.url } : { error: body.error ?? res.statusText };
+  try {
+    return { files: await renderTalk(files) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
 };
 
 const download = (name: string, text: string) => {
@@ -76,16 +76,19 @@ export function PlaygroundPage() {
     if (files === undefined) return;
     const call = ++latest.current;
     const timer = setTimeout(async () => {
-      const rendered: Rendered = await render(files).catch(() => ({
-        error: "slidesk.link cannot be reached",
-      }));
+      const rendered = await render(files);
       // an older render coming back late does not replace a newer one
       // a talk that cannot be built keeps the last preview, with the reason
       if (call === latest.current)
-        setPreview((p) => (rendered.url ? rendered : { ...p, ...rendered }));
+        setPreview((p) => (rendered.files ? rendered : { ...p, ...rendered }));
     }, DELAY);
     return () => clearTimeout(timer);
   }, [files]);
+
+  const page = useMemo(
+    () => preview.files && srcdoc(preview.files, slide),
+    [preview.files, slide],
+  );
 
   // the preview keeps the slide being edited: the slide the cursor is in
   const follow = (text: string, cursor: number) => {
@@ -224,12 +227,12 @@ export function PlaygroundPage() {
         </div>
         <div className="flex flex-col gap-2">
           <div className="relative aspect-video w-full overflow-hidden rounded-md border bg-black">
-            {preview.url && (
+            {preview.files && (
               <iframe
                 title="Preview of the talk"
                 // the talk of a stranger: scripts run, without the origin of slidesk.link
                 sandbox="allow-scripts allow-popups"
-                src={`${preview.url}#${slide}`}
+                srcDoc={page}
                 className="absolute inset-0 h-full w-full"
               />
             )}

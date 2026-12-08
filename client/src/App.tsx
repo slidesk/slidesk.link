@@ -41,6 +41,14 @@ const addons = (kind: AddonKind) =>
   );
 
 export const router = createBrowserRouter([
+  // a talk, full page: no header nor footer
+  {
+    path: "/render/*",
+    lazy: page(
+      () => import("@/routes/RenderPage"),
+      (m) => <m.RenderPage />,
+    ),
+  },
   {
     element: <RootLayout />,
     children: [

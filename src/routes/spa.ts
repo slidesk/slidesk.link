@@ -23,6 +23,8 @@ const spa = new Elysia()
   .get("/search/", shell)
   .get("/playground", shell)
   .get("/playground/", shell)
+  // a talk of a public repository: read and built by the browser
+  .get("/render/*", shell)
   .get("/users", shell)
   .get("/users/", shell)
   // the link preview of the site, the playground included

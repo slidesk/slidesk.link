@@ -13,7 +13,7 @@
     "elysia": "^1.4.19",
     "elysia-oauth2": "^2.1.0",
     "highlight.js": "^11.11.1",
-    "slidesk": "^2.27.0",
+    "slidesk": "^2.27.1",
     "yaml": "^2.8.2",
     "zod": "^4.4.3"
   },
@@ -65,7 +65,7 @@
     "dev:client": "vite --config client/vite.config.ts",
     "build": "bun run build:client && bun run build:server",
     "build:client": "vite build --config client/vite.config.ts",
-    "build:server": "bun build --target=bun --sourcemap=linked --outdir=dist-server --external slidesk src/index.ts",
+    "build:server": "bun build --target=bun --sourcemap=linked --outdir=dist-server src/index.ts",
     "start": "bun src/index.ts",
     "mcp": "bun mcp/server.ts",
     "test": "bun test",
