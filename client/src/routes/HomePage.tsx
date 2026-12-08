@@ -328,9 +328,12 @@ export function HomePage() {
               <Code>?lang=fr</Code> shows a translation of the talk.
             </li>
             <li>
+              <Code>?fresh</Code> renders your latest commit right away.
+            </li>
+            <li>
               Markdown, styles, translations, images, fonts and media are used;
-              plugins and components are not run. A new commit shows up within
-              50 minutes.
+              plugins and components are not run. Otherwise a new commit shows
+              up within 50 minutes.
             </li>
           </ul>
         </Section>

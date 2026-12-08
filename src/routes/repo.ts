@@ -105,14 +105,14 @@ const built = new Map<string, Map<string, string>>();
 const text = (status: number, body: string) =>
   new Response(body, { status, headers: { "Content-Type": "text/plain" } });
 
-/** Only a page is in a language: the other files are any build's. */
+/** Only a page is in a language: the other files are the latest build's. */
 const builtFor = (archive: string, dir: string, page: boolean, lang = "") => {
   const key = `${archive}|${dir}`;
   const ids = built.get(key);
   if (!ids) return undefined;
   for (const [l, id] of ids) if (!kept(id)) ids.delete(l);
   if (!ids.size) built.delete(key);
-  return page ? ids.get(lang) : ids.values().next().value;
+  return page ? ids.get(lang) : [...ids.values()].at(-1);
 };
 
 // served under /render itself, not redirected to /preview: a reload of the
@@ -131,12 +131,16 @@ const repo = new Elysia().get("/render/*", async ({ request, server }) => {
     );
   const { archive, rest } = source;
   // the relative URLs of the talk (slidesk.css…) need the trailing slash
-  const respond = (id: string, file: string) =>
-    file || url.pathname.endsWith("/")
-      ? serve(id, file)
-      : Response.redirect(`${url.pathname}/${url.search}`, 302);
+  // ?fresh builds again, without waiting for the build kept to be forgotten
+  const fresh = url.searchParams.has("fresh");
+  const respond = (id: string, file: string) => {
+    if (file || url.pathname.endsWith("/")) return serve(id, file);
+    // the build just made is the one kept: the redirect needs no other
+    url.searchParams.delete("fresh");
+    return Response.redirect(`${url.pathname}/${url.search}`, 302);
+  };
 
-  for (const { dir, file } of folders(rest)) {
+  for (const { dir, file } of fresh ? [] : folders(rest)) {
     const page = file === "" || file === "index.html";
     const id = builtFor(archive, dir, page, lang);
     if (!id) continue;
@@ -161,7 +165,9 @@ const repo = new Elysia().get("/render/*", async ({ request, server }) => {
   const result = await build(talk.files, lang);
   if ("error" in result) return text(result.status, result.error);
   const key = `${archive}|${talk.dir}`;
-  built.set(key, (built.get(key) ?? new Map()).set(lang ?? "", result.id));
+  const ids = built.get(key) ?? new Map<string, string>();
+  ids.delete(lang ?? ""); // the latest last, for the files of any language
+  built.set(key, ids.set(lang ?? "", result.id));
   return respond(result.id, talk.file);
 });
 

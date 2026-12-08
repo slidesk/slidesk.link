@@ -128,6 +128,31 @@ describe("GET /render/*", () => {
     expect(fetched.length).toBe(1);
   });
 
+  test("?fresh builds the latest commit, whose files are then served", async () => {
+    forge({ "r-sha/main.md": "## One", "r-sha/a.svg": "<svg>1</svg>" });
+    expect(await (await get("/render/github.com/o/fresh/")).text()).toContain(
+      "One",
+    );
+    const fetched = forge({
+      "r-sha/main.md": "## Two",
+      "r-sha/a.svg": "<svg>2</svg>",
+    });
+    // kept: the same build, until asked for a fresh one
+    expect(await (await get("/render/github.com/o/fresh/")).text()).toContain(
+      "One",
+    );
+    expect(fetched.length).toBe(0);
+    const res = await get("/render/github.com/o/fresh?fresh");
+    expect(res.headers.get("location")).toBe("/render/github.com/o/fresh/");
+    expect(await (await get("/render/github.com/o/fresh/")).text()).toContain(
+      "Two",
+    );
+    expect(await (await get("/render/github.com/o/fresh/a.svg")).text()).toBe(
+      "<svg>2</svg>",
+    );
+    expect(fetched.length).toBe(1);
+  });
+
   test("is a 404 for an unknown forge or repository", async () => {
     expect((await get("/render/example.com/o/r")).status).toBe(404);
     spyOn(globalThis, "fetch").mockImplementation(
