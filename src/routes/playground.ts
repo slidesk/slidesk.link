@@ -1,5 +1,6 @@
+import type { Server } from "bun";
 import { Elysia, t } from "elysia";
-import render from "slidesk/render";
+import render, { type RenderFiles } from "slidesk/render";
 import { isValidUuid } from "../services/paths";
 
 // what a visitor may send: the talk's text, never a plugin or a component,
@@ -61,48 +62,69 @@ const serve = (id: string, path: string) => {
   });
 };
 
+/** The address of a visitor; behind the proxy, its first hop. */
+const clientIp = (request: Request, server: Server<unknown> | null) =>
+  request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+  server?.requestIP(request)?.address ||
+  "unknown";
+
+/** Counts a render of the visitor; true once past PER_MINUTE. */
+export const throttled = (
+  request: Request,
+  server: Server<unknown> | null,
+): boolean => {
+  const now = Date.now();
+  forget(now);
+  const ip = clientIp(request, server);
+  const times = hits.get(ip) ?? [];
+  if (times.length >= PER_MINUTE) return true;
+  hits.set(ip, [...times, now]);
+  return false;
+};
+
+/** Whether a preview is still kept. */
+export const kept = (id: string) => previews.has(id);
+
+/** Builds a talk and keeps it as a preview; why not, with a status, if it cannot. */
+export const build = async (
+  files: RenderFiles,
+  lang?: string,
+): Promise<{ id: string } | { status: number; error: string }> => {
+  if (rendering >= MAX_RENDERING)
+    return { status: 503, error: "busy, retry in a second" };
+  rendering += 1;
+  try {
+    const built = await render(files, { lang, timeout: 5000 });
+    const id = Bun.randomUUIDv7();
+    previews.set(id, { files: built, at: Date.now() });
+    return { id };
+  } catch (e) {
+    return { status: 400, error: e instanceof Error ? e.message : String(e) };
+  } finally {
+    rendering -= 1;
+  }
+};
+
 const playground = new Elysia()
   .post(
     "/api/playground/render",
     async ({ body, request, server, set }) => {
-      const now = Date.now();
-      forget(now);
-      // behind the proxy, the address of the visitor is its first hop
-      const ip =
-        request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
-        server?.requestIP(request)?.address ||
-        "unknown";
-      const times = hits.get(ip) ?? [];
-      if (times.length >= PER_MINUTE) {
+      if (throttled(request, server)) {
         set.status = 429;
         return { error: "too many renders, wait a minute" };
       }
-      hits.set(ip, [...times, now]);
       const refused = refusal(body.files);
       if (refused) {
         set.status = 400;
         return { error: refused };
       }
-      if (rendering >= MAX_RENDERING) {
-        set.status = 503;
-        set.headers["retry-after"] = "1";
-        return { error: "busy, retry in a second" };
+      const built = await build(body.files, body.lang);
+      if ("error" in built) {
+        set.status = built.status;
+        if (built.status === 503) set.headers["retry-after"] = "1";
+        return { error: built.error };
       }
-      rendering += 1;
-      try {
-        const files = await render(body.files, {
-          lang: body.lang,
-          timeout: 5000,
-        });
-        const id = Bun.randomUUIDv7();
-        previews.set(id, { files, at: now });
-        return { id, url: `/preview/${id}/` };
-      } catch (e) {
-        set.status = 400;
-        return { error: e instanceof Error ? e.message : String(e) };
-      } finally {
-        rendering -= 1;
-      }
+      return { id: built.id, url: `/preview/${built.id}/` };
     },
     {
       body: t.Object({

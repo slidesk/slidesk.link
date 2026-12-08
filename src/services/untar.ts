@@ -4,11 +4,10 @@ import { safeJoin } from "./paths";
 export const MAX_UNPACKED = 200 * 1024 * 1024;
 
 /** Gunzip `data`, refusing it past `max` bytes: a small archive can unpack huge. */
-const gunzip = async (data: Blob, max: number) => {
+export const gunzip = async (data: Blob | ReadableStream, max: number) => {
   const chunks: Uint8Array[] = [];
   let size = 0;
-  const reader = data
-    .stream()
+  const reader = (data instanceof Blob ? data.stream() : data)
     .pipeThrough(new DecompressionStream("gzip"))
     .getReader();
   for (let r = await reader.read(); !r.done; r = await reader.read()) {

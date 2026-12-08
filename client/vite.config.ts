@@ -40,6 +40,8 @@ export default defineConfig({
       "/u": backend,
       "/a": backend,
       "/s": backend,
+      "/render": backend,
+      "/preview": backend,
       "/public": backend,
       "/health": backend,
       "/sitemap.xml": backend,
