@@ -37,9 +37,10 @@ export default defineConfig({
       "/exit": backend,
       "/upload": backend,
       "/pushtotalk": backend,
-      "/u": backend,
-      "/a": backend,
-      "/s": backend,
+      // prefixes: the trailing slash keeps /users, /assets and /search with Vite
+      "/u/": backend,
+      "/a/": backend,
+      "/s/": backend,
       "/render": backend,
       "/preview": backend,
       "/public": backend,
