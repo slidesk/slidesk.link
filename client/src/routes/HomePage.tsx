@@ -1,6 +1,8 @@
 import {
   ArrowRight,
   Blocks,
+  ChevronLeft,
+  ChevronRight,
   CloudUpload,
   GitBranch,
   LayoutTemplate,
@@ -119,26 +121,77 @@ function Section({
   );
 }
 
-/** The demo talk as SliDesk shows its second slide. */
+// the demo talk's slides: a heading opens one, its "- " lines are the list
+const DEMO_SLIDES = DEMO_MD.split(/\n(?=#)/).map((block) => {
+  const [head, ...lines] = block.trim().split("\n");
+  return {
+    title: head.replace(/^#+ /, ""),
+    cover: head.startsWith("# "),
+    items: lines.filter((l) => l.startsWith("- ")).map((l) => l.slice(2)),
+  };
+});
+
+/** The demo talk as SliDesk shows it: click or use the arrows to move. */
 function SlideMock() {
+  const [index, setIndex] = useState(0);
+  const go = (step: number) =>
+    setIndex((i) => (i + step + DEMO_SLIDES.length) % DEMO_SLIDES.length);
+  const slide = DEMO_SLIDES[index];
   return (
-    <div className="glow flex aspect-video flex-col justify-center gap-4 rounded-lg border bg-card p-8 text-left shadow-lg">
-      <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">
-        Why Markdown?
-      </h3>
-      <ul className="space-y-2 text-base sm:text-lg">
-        {DEMO_MD.split("\n")
-          .filter((line) => line.startsWith("- "))
-          .map((line) => (
-            <li key={line} className="flex gap-2">
-              <span className="text-primary">▸</span>
-              {line.slice(2)}
-            </li>
-          ))}
-      </ul>
-      <span className="self-end font-mono text-xs text-muted-foreground">
-        2 / 2
-      </span>
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={() => go(1)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") go(-1);
+          if (e.key === "ArrowRight") go(1);
+        }}
+        aria-label={`Slide ${index + 1} of ${DEMO_SLIDES.length}, next slide`}
+        className={cn(
+          "glow flex aspect-video w-full flex-col justify-center gap-4 rounded-lg border bg-card p-8 text-left shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          slide.cover && "items-center text-center",
+        )}
+      >
+        <h3
+          className={cn(
+            "font-bold tracking-tight",
+            slide.cover ? "text-4xl sm:text-5xl" : "text-2xl sm:text-3xl",
+          )}
+        >
+          {slide.title}
+        </h3>
+        {slide.items.length > 0 && (
+          <ul className="space-y-2 text-base sm:text-lg">
+            {slide.items.map((item) => (
+              <li key={item} className="flex gap-2">
+                <span className="text-primary">▸</span>
+                {item}
+              </li>
+            ))}
+          </ul>
+        )}
+      </button>
+      <div className="flex items-center justify-end gap-1 text-muted-foreground">
+        <button
+          type="button"
+          onClick={() => go(-1)}
+          aria-label="Previous slide"
+          className={buttonVariants({ variant: "ghost", size: "icon" })}
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <span className="font-mono text-xs">
+          {index + 1} / {DEMO_SLIDES.length}
+        </span>
+        <button
+          type="button"
+          onClick={() => go(1)}
+          aria-label="Next slide"
+          className={buttonVariants({ variant: "ghost", size: "icon" })}
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      </div>
     </div>
   );
 }
