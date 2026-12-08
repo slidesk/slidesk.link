@@ -12,7 +12,8 @@ const MAX_BYTES = 256 * 1024;
 // each render is a process: a few at a time, the others are told to retry
 const MAX_RENDERING = 4;
 const PER_MINUTE = 30;
-const KEEP_MS = 10 * 60 * 1000;
+// a talk's length: a talk shown from /render is not built again while given
+const KEEP_MS = 50 * 60 * 1000;
 const MAX_KEPT = 200;
 
 type Rendered = { files: Record<string, Uint8Array>; at: number };
@@ -50,7 +51,8 @@ const PREVIEW_HEADERS = {
   "Cache-Control": "no-store",
 };
 
-const serve = (id: string, path: string) => {
+/** A file of a kept preview, sandboxed; a 404 when there is none. */
+export const serve = (id: string, path: string) => {
   const preview = isValidUuid(id) ? previews.get(id) : undefined;
   const data = preview?.files[path || "index.html"];
   if (!data) return new Response("", { status: 404 });

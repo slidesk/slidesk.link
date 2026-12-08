@@ -4,30 +4,41 @@ import repo, { parse, talkFiles } from "../src/routes/repo";
 const gz = async (files: Record<string, string>) =>
   new Blob([await new Bun.Archive(files, { compress: "gzip" }).bytes()]);
 
-const get = (path: string, from = "10.1.0.1") =>
+let ip = 0;
+// each test its own address, so the rate limit of one does not reach another
+const get = (path: string) =>
   repo.handle(
     new Request(`http://localhost${path}`, {
-      headers: { "x-forwarded-for": from },
+      headers: { "x-forwarded-for": `10.1.0.${++ip}` },
     }),
   );
 
+/** Serves `files` as every archive, and lists the URLs fetched. */
+const forge = (files: Record<string, string>) => {
+  const fetched: string[] = [];
+  spyOn(globalThis, "fetch").mockImplementation((async (u: string) => {
+    fetched.push(u);
+    return new Response(await gz(files));
+  }) as unknown as typeof fetch);
+  return fetched;
+};
+
 describe("parse", () => {
-  test("reads owner, repository, ref and folder", () => {
+  test("reads owner, repository, ref and the rest", () => {
     expect(parse("github.com/o/r/talks/prez")).toEqual({
       archive: "https://github.com/o/r/archive/HEAD.tar.gz",
-      dir: "talks/prez",
+      rest: "talks/prez",
     });
     expect(parse("codeberg.org/o/r@v2")).toEqual({
       archive: "https://codeberg.org/o/r/archive/v2.tar.gz",
-      dir: "",
+      rest: "",
     });
   });
 
   test("on GitLab, groups nest until -", () => {
     expect(parse("gitlab.com/a/b/r/-/prez")).toEqual({
-      archive:
-        "https://gitlab.com/a/b/r/-/archive/HEAD/r-HEAD.tar.gz?path=prez",
-      dir: "prez",
+      archive: "https://gitlab.com/a/b/r/-/archive/HEAD/r-HEAD.tar.gz",
+      rest: "prez",
     });
   });
 
@@ -42,7 +53,7 @@ describe("parse", () => {
 
 describe("talkFiles", () => {
   test("keeps the talk of the folder, without the forge's top folder", async () => {
-    const files = await talkFiles(
+    const talk = await talkFiles(
       await gz({
         "r-sha/README.md": "x",
         "r-sha/prez/main.md": "## hi",
@@ -52,12 +63,22 @@ describe("talkFiles", () => {
       }),
       "prez",
     );
-    expect(Object.keys(files).sort()).toEqual(["img/a.png", "main.md"]);
+    expect(talk.dir).toBe("prez");
+    expect(talk.file).toBe("");
+    expect(Object.keys(talk.files).sort()).toEqual(["img/a.png", "main.md"]);
   });
 
-  test("says when the folder holds no talk", async () => {
+  test("finds the talk a file is in", async () => {
+    const talk = await talkFiles(
+      await gz({ "r/main.md": "## root", "r/prez/main.md": "## hi" }),
+      "prez/img/a.png",
+    );
+    expect(talk).toMatchObject({ dir: "prez", file: "img/a.png" });
+  });
+
+  test("says when there is no talk", async () => {
     expect(talkFiles(await gz({ "r/a.md": "x" }), "nope")).rejects.toThrow(
-      "no talk",
+      "no main.md",
     );
   });
 });
@@ -69,19 +90,41 @@ describe("GET /render/*", () => {
     ).mockRestore?.(),
   );
 
-  test("renders a talk of a repository and sends to its preview", async () => {
-    const fetched: string[] = [];
-    spyOn(globalThis, "fetch").mockImplementation((async (u: string) => {
-      fetched.push(u);
-      return new Response(await gz({ "r-sha/prez/main.md": "## From git" }));
-    }) as typeof fetch);
-    const res = await get("/render/github.com/o/r/prez");
-    expect(res.status).toBe(302);
+  test("serves the talk itself, sandboxed, and builds it once", async () => {
+    const fetched = forge({
+      "r-sha/prez/main.md": "## From git",
+      "r-sha/prez/a.png": "png",
+    });
+    const page = await get("/render/github.com/o/r/prez/");
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-security-policy")).toContain("sandbox");
+    expect(await page.text()).toContain("From git");
     expect(fetched).toEqual(["https://github.com/o/r/archive/HEAD.tar.gz"]);
-    expect(res.headers.get("location")).toMatch(/^\/preview\/[\w-]+\/$/);
-    // a second visit is the same preview, without fetching again
-    const again = await get("/render/github.com/o/r/prez");
-    expect(again.headers.get("location")).toBe(res.headers.get("location"));
+
+    const css = await get("/render/github.com/o/r/prez/slidesk.css");
+    expect(css.headers.get("content-type")).toContain("text/css");
+    expect((await get("/render/github.com/o/r/prez/a.png")).status).toBe(200);
+    expect((await get("/render/github.com/o/r/prez/nope.png")).status).toBe(
+      404,
+    );
+    expect(fetched.length).toBe(1);
+  });
+
+  test("adds the trailing slash the relative URLs need", async () => {
+    const fetched = forge({
+      "r-sha/main.md": "## $$hi$$",
+      "r-sha/en.lang.json":
+        '{ "default": true, "translations": { "hi": "Hi" } }',
+      "r-sha/fr.lang.json": '{ "translations": { "hi": "Salut" } }',
+    });
+    const res = await get("/render/codeberg.org/o/slash?lang=fr");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      "/render/codeberg.org/o/slash/?lang=fr",
+    );
+    // the build is kept, in its language, for the redirected request
+    const page = await get("/render/codeberg.org/o/slash/?lang=fr");
+    expect(await page.text()).toContain("Salut");
     expect(fetched.length).toBe(1);
   });
 
@@ -91,6 +134,6 @@ describe("GET /render/*", () => {
       (async () =>
         new Response("", { status: 404 })) as unknown as typeof fetch,
     );
-    expect((await get("/render/github.com/o/missing")).status).toBe(404);
+    expect((await get("/render/github.com/o/missing/")).status).toBe(404);
   });
 });

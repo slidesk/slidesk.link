@@ -330,7 +330,7 @@ export function HomePage() {
             <li>
               Markdown, styles, translations, images, fonts and media are used;
               plugins and components are not run. A new commit shows up within
-              10 minutes.
+              50 minutes.
             </li>
           </ul>
         </Section>
