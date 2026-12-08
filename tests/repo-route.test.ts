@@ -68,6 +68,30 @@ describe("talkFiles", () => {
     expect(Object.keys(talk.files).sort()).toEqual(["img/a.png", "main.md"]);
   });
 
+  test("keeps templates and themes, never a plugin's script", async () => {
+    const talk = await talkFiles(
+      await gz({
+        "r/main.md": "## hi",
+        "r/templates/@o__split/split.sdt": "<sd-left />",
+        "r/templates/@o__split/split.css": "",
+        "r/templates/@o__split/split.js": "",
+        "r/themes/t/theme.css": "",
+        "r/themes/t/plugins/p/p.js": "",
+        "r/plugins/@o__p/p.js": "",
+        "r/plugins/@o__p/plugin.json": "{}",
+        "r/x.js": "",
+      }),
+      "",
+    );
+    expect(Object.keys(talk.files).sort()).toEqual([
+      "main.md",
+      "templates/@o__split/split.css",
+      "templates/@o__split/split.js",
+      "templates/@o__split/split.sdt",
+      "themes/t/theme.css",
+    ]);
+  });
+
   test("finds the talk a file is in", async () => {
     const talk = await talkFiles(
       await gz({ "r/main.md": "## root", "r/prez/main.md": "## hi" }),

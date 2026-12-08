@@ -10,10 +10,16 @@ const FORGES: Record<string, "github" | "gitlab" | "forgejo"> = {
   "codeberg.org": "forgejo",
 };
 
+// a file or folder name; addons are named @owner__name
+const NAME = "[\\w@-][\\w.@-]*";
 // the text of a talk, as in the playground, and its pictures, fonts and media;
-// never a plugin nor a component, which would run code
-const ALLOWED =
-  /^([\w-][\w.-]*\/)*([\w-][\w.-]*\.(md|sdf|css|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|mp3|mp4|webm)|[\w-]+\.lang\.json|slidesk\.toml)$/;
+// the templates and themes, whose files slidesk lists itself (scripts run in
+// the sandboxed page only); never a plugin nor a component, which name files
+// to read or run code while the talk is built
+const ALLOWED = new RegExp(
+  `^(${NAME}/)*(${NAME}\\.(md|sdf|css|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|mp3|mp4|webm)|[\\w-]+\\.lang\\.json|slidesk\\.toml)$` +
+    `|^(templates|themes)/(?!(.*/)?plugins/)(${NAME}/)*${NAME}\\.(sdt|js)$`,
+);
 const MAX_FILES = 300;
 const MAX_TALK = 10 * 1024 * 1024;
 // ponytail: the whole repository is unpacked in memory, MAX_RENDERING at a

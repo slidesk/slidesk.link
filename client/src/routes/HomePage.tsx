@@ -331,9 +331,9 @@ export function HomePage() {
               <Code>?fresh</Code> renders your latest commit right away.
             </li>
             <li>
-              Markdown, styles, translations, images, fonts and media are used;
-              plugins and components are not run. Otherwise a new commit shows
-              up within 50 minutes.
+              Markdown, styles, translations, images, fonts, media, templates
+              and themes are used; plugins and components are not run. Otherwise
+              a new commit shows up within 50 minutes.
             </li>
           </ul>
         </Section>
