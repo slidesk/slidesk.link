@@ -21,7 +21,9 @@ const ALLOWED = new RegExp(
     `|^(templates|themes)/(?!(.*/)?plugins/)(${NAME}/)*${NAME}\\.(sdt|js)$`,
 );
 const MAX_FILES = 300;
-const MAX_TALK = 10 * 1024 * 1024;
+// ponytail: up to MAX_KEPT talks this big stay in memory 50 min; cap the
+// bytes kept, not the count, if memory runs short
+const MAX_TALK = 50 * 1024 * 1024;
 // ponytail: the whole repository is unpacked in memory, MAX_RENDERING at a
 // time; stream the tar and keep only the folder if repositories get bigger
 const MAX_ARCHIVE = 100 * 1024 * 1024;
