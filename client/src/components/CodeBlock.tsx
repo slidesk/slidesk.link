@@ -1,5 +1,6 @@
 import hljs from "highlight.js/lib/core";
 import json from "highlight.js/lib/languages/json";
+import plaintext from "highlight.js/lib/languages/plaintext";
 import yaml from "highlight.js/lib/languages/yaml";
 import { useMemo } from "react";
 
@@ -8,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 hljs.registerLanguage("yaml", yaml);
 hljs.registerLanguage("json", json);
+hljs.registerLanguage("plaintext", plaintext);
 
 export function CodeBlock({
   code,
@@ -16,7 +18,7 @@ export function CodeBlock({
   className,
 }: {
   code: string;
-  language: "yaml" | "json";
+  language: "yaml" | "json" | "plaintext";
   filename?: string;
   className?: string;
 }) {

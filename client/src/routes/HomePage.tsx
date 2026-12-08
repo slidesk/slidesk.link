@@ -1,13 +1,44 @@
-import { ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+  Blocks,
+  CloudUpload,
+  GitBranch,
+  LayoutTemplate,
+  Palette,
+  Play,
+  Plug,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { CodeBlock } from "@/components/CodeBlock";
 import { HeroSteps } from "@/components/HeroSteps";
 import { InstallCommand } from "@/components/InstallCommand";
 import { Logo } from "@/components/Logo";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { buttonVariants } from "@/components/ui/button";
 import { useDocumentTitle } from "@/lib/hooks/use-document-title";
 import { useMe } from "@/lib/queries";
+import { encodeTalk } from "@/lib/share";
+import { cn } from "@/lib/utils";
+
+const DEMO_MD = `# My talk
+
+## Why Markdown?
+
+- Text you can diff
+- Slides you can version
+- No click, no drag, no lost hour`;
+
+const RENDER_URLS = `https://slidesk.link/render/github.com/OWNER/REPO/path/to/talk
+https://slidesk.link/render/codeberg.org/OWNER/REPO@v1.0/path/to/talk
+https://slidesk.link/render/gitlab.com/GROUP/SUBGROUP/REPO/-/path/to/talk
+https://slidesk.link/render/github.com/OWNER/REPO/path/to/talk?lang=fr`;
 
 const LINK_YML = `title: Your title
 abstract: |
@@ -32,107 +63,291 @@ const PLUGIN_JSON = `{
   "tags": ["YOUR_PLUGIN", "and", "others", "tags", "to", "find", "it"]
 }`;
 
+const WAYS = [
+  {
+    icon: CloudUpload,
+    title: "Host it",
+    text: "One command puts your talk online for 72 hours, with link previews and a remote-driven speaker view.",
+    code: "slidesk link host",
+  },
+  {
+    icon: GitBranch,
+    title: "Render it from git",
+    text: "Push to GitHub, GitLab or Codeberg: the URL of your folder is your talk, and it follows your commits.",
+    code: "slidesk.link/render/github.com/you/talks/my-talk",
+    href: "#git",
+  },
+  {
+    icon: Play,
+    title: "Try it in the playground",
+    text: "Write Markdown in your browser and watch the slides change. Share it as a link, nothing to install.",
+    code: "slidesk.link/playground",
+    to: "/playground",
+  },
+];
+
+const HUB = [
+  { icon: Plug, label: "Plugins", to: "/plugins" },
+  { icon: Palette, label: "Themes", to: "/themes" },
+  { icon: Blocks, label: "Components", to: "/components" },
+  { icon: LayoutTemplate, label: "Templates", to: "/templates" },
+];
+
+const Code = ({ children }: { children: string }) => (
+  <code className="rounded bg-muted px-1 py-0.5 text-sm">{children}</code>
+);
+
 function Section({
+  id,
   title,
+  lead,
   children,
 }: {
+  id?: string;
   title: string;
+  lead?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-4">
-      <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+    <section id={id} className="scroll-mt-20 space-y-6">
+      <div className="space-y-2">
+        <h2 className="text-3xl font-bold tracking-tight">{title}</h2>
+        {lead && <p className="max-w-2xl text-muted-foreground">{lead}</p>}
+      </div>
       {children}
     </section>
   );
 }
 
+/** The demo talk as SliDesk shows its second slide. */
+function SlideMock() {
+  return (
+    <div className="glow flex aspect-video flex-col justify-center gap-4 rounded-lg border bg-card p-8 text-left shadow-lg">
+      <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">
+        Why Markdown?
+      </h3>
+      <ul className="space-y-2 text-base sm:text-lg">
+        {DEMO_MD.split("\n")
+          .filter((line) => line.startsWith("- "))
+          .map((line) => (
+            <li key={line} className="flex gap-2">
+              <span className="text-primary">▸</span>
+              {line.slice(2)}
+            </li>
+          ))}
+      </ul>
+      <span className="self-end font-mono text-xs text-muted-foreground">
+        2 / 2
+      </span>
+    </div>
+  );
+}
+
 export function HomePage() {
-  useDocumentTitle("SliDesk.link — A place for your slides");
+  useDocumentTitle("SliDesk.link — Write in Markdown, present anywhere");
   const { data: me } = useMe();
+  const [demoHref, setDemoHref] = useState("/playground");
+  useEffect(() => {
+    encodeTalk(DEMO_MD).then((md) => setDemoHref(`/playground#md=${md}`));
+  }, []);
 
   return (
     <>
       <div className="gradient-hero border-b">
-        <div className="container flex flex-col items-center gap-8 py-20 text-center">
-          <div className="glow flex flex-col items-center gap-4">
+        <div className="container flex flex-col items-center gap-10 py-20 text-center sm:py-28">
+          <div className="flex flex-col items-center gap-6">
             <Logo big />
-            <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">
-              A place for your slides
+            <h1 className="text-balance text-4xl font-extrabold tracking-tight sm:text-6xl">
+              Write in Markdown.
+              <br />
+              <span className="text-primary">Present anywhere.</span>
             </h1>
-            <p className="max-w-xl text-balance text-muted-foreground">
-              Host your presentations and publish plugins, components, themes
-              and templates for the SliDesk community.
+            <p className="max-w-2xl text-balance text-lg text-muted-foreground">
+              SliDesk turns a Markdown file into a talk. SliDesk.link puts it
+              online, renders it straight from your git repository and gives
+              every talk you give a page of its own.
             </p>
           </div>
-          {me ? (
-            <Link to="/profile" className={buttonVariants({ size: "lg" })}>
-              Go to your profile <ArrowRight className="h-4 w-4" />
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link to="/playground" className={buttonVariants({ size: "lg" })}>
+              Try it in your browser <ArrowRight className="h-4 w-4" />
             </Link>
-          ) : (
-            <a href="/login/" className={buttonVariants({ size: "lg" })}>
-              Login with GitHub <ArrowRight className="h-4 w-4" />
-            </a>
-          )}
-          <div className="w-full pt-4">
-            <HeroSteps />
+            {me ? (
+              <Link
+                to="/profile"
+                className={buttonVariants({ size: "lg", variant: "outline" })}
+              >
+                Go to your profile
+              </Link>
+            ) : (
+              <a
+                href="/login/"
+                className={buttonVariants({ size: "lg", variant: "outline" })}
+              >
+                Login with GitHub
+              </a>
+            )}
           </div>
+          <div className="w-full max-w-md">
+            <InstallCommand command="curl -fsSL https://slidesk.link/install.sh | sh" />
+          </div>
+
+          <div className="grid w-full max-w-5xl items-center gap-6 pt-6 text-left md:grid-cols-2 [&>*]:min-w-0">
+            <CodeBlock code={DEMO_MD} language="plaintext" filename="main.md" />
+            <SlideMock />
+          </div>
+          <a href={demoHref} className={buttonVariants({ variant: "link" })}>
+            Edit this talk in the playground <ArrowRight className="h-4 w-4" />
+          </a>
         </div>
       </div>
 
-      <main className="container space-y-16 py-16">
-        <Section title="Add information to share your talks">
-          <p className="text-muted-foreground">
-            Add a{" "}
-            <code className="rounded bg-muted px-1 py-0.5 text-sm">
-              link.yml
-            </code>{" "}
-            at the root of your presentation to list every session where your
-            talk is given.
-          </p>
+      <main className="container space-y-24 py-20">
+        <Section
+          title="One talk, three ways to show it"
+          lead="Your slides stay a folder of text files. Pick how they reach the screen."
+        >
+          <div className="grid gap-6 md:grid-cols-3">
+            {WAYS.map((way) => {
+              const body = (
+                <>
+                  <way.icon className="h-8 w-8 text-primary" />
+                  <h3 className="text-lg font-semibold">{way.title}</h3>
+                  <p className="flex-1 text-sm text-muted-foreground">
+                    {way.text}
+                  </p>
+                  <code className="block overflow-x-auto whitespace-nowrap rounded bg-muted px-2 py-1 text-xs">
+                    {way.code}
+                  </code>
+                </>
+              );
+              const card =
+                "flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-6 transition-colors";
+              if (way.to)
+                return (
+                  <Link
+                    key={way.title}
+                    to={way.to}
+                    className={cn(card, "hover:border-primary")}
+                  >
+                    {body}
+                  </Link>
+                );
+              if (way.href)
+                return (
+                  <a
+                    key={way.title}
+                    href={way.href}
+                    className={cn(card, "hover:border-primary")}
+                  >
+                    {body}
+                  </a>
+                );
+              return (
+                <div key={way.title} className={card}>
+                  {body}
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+
+        <Section
+          id="git"
+          title="Present straight from your git repository"
+          lead="Push your talk to a public repository on GitHub, GitLab or Codeberg, then open it on SliDesk.link: no install, no upload."
+        >
+          <CodeBlock code={RENDER_URLS} language="plaintext" filename="URL" />
+          <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+            <li>
+              The last part is the folder holding your <Code>main.md</Code>,
+              leave it out when the talk is at the root.
+            </li>
+            <li>
+              <Code>@ref</Code> picks a branch, a tag or a commit (default
+              branch otherwise).
+            </li>
+            <li>
+              On GitLab, groups can nest: <Code>/-/</Code> says where the
+              repository ends.
+            </li>
+            <li>
+              <Code>?lang=fr</Code> shows a translation of the talk.
+            </li>
+            <li>
+              Markdown, styles, translations, images, fonts and media are used;
+              plugins and components are not run. A new commit shows up within
+              10 minutes.
+            </li>
+          </ul>
+        </Section>
+
+        <Section
+          title="Get started with the CLI"
+          lead="Link your device once, then host or publish from the folder of your talk."
+        >
+          <HeroSteps />
+        </Section>
+
+        <Section
+          title="A page for every talk you give"
+          lead="Add a link.yml at the root of your presentation: each session where you give the talk shows up on your public page, with its slides and video."
+        >
           <CodeBlock code={LINK_YML} language="yaml" filename="link.yml" />
+          <InstallCommand command="slidesk link push" />
         </Section>
 
-        <Section title="Add your plugin to the HUB">
-          <InstallCommand command="slidesk plugin push YOUR_PLUGIN" />
-          <p className="text-muted-foreground">Others will install it with</p>
-          <InstallCommand command="slidesk plugin install @YOUR_USER_SLUG/YOUR_PLUGIN" />
-          <p className="text-muted-foreground">
-            Write your{" "}
-            <code className="rounded bg-muted px-1 py-0.5 text-sm">
-              plugin.json
-            </code>{" "}
-            like this:
-          </p>
-          <CodeBlock
-            code={PLUGIN_JSON}
-            language="json"
-            filename="plugin.json"
-          />
-          <p className="text-sm text-muted-foreground">
-            The{" "}
-            <code className="rounded bg-muted px-1 py-0.5 text-sm">
-              README.md
-            </code>{" "}
-            is used as the description on your SliDesk.link page.
-          </p>
-        </Section>
-
-        <Section title="Add your theme to the HUB">
-          <InstallCommand command="slidesk theme push YOUR_THEME" />
-          <p className="text-muted-foreground">
-            Create a{" "}
-            <code className="rounded bg-muted px-1 py-0.5 text-sm">
-              README.md
-            </code>{" "}
-            in your folder to add a description. To add previews, create a{" "}
-            <code className="rounded bg-muted px-1 py-0.5 text-sm">
-              preview
-            </code>{" "}
-            sub-directory with{" "}
-            <code className="rounded bg-muted px-1 py-0.5 text-sm">.webp</code>{" "}
-            images (width 320px).
-          </p>
+        <Section
+          title="Share with the community"
+          lead="Plugins, themes, components and templates made by speakers, one command away."
+        >
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {HUB.map((hub) => (
+              <Link
+                key={hub.to}
+                to={hub.to}
+                className="flex items-center gap-3 rounded-lg border bg-card p-4 font-medium transition-colors hover:border-primary"
+              >
+                <hub.icon className="h-5 w-5 text-primary" />
+                {hub.label}
+              </Link>
+            ))}
+          </div>
+          <Accordion type="multiple">
+            <AccordionItem value="plugin">
+              <AccordionTrigger>Publish a plugin</AccordionTrigger>
+              <AccordionContent className="space-y-4">
+                <InstallCommand command="slidesk plugin push YOUR_PLUGIN" />
+                <p className="text-muted-foreground">
+                  Others will install it with
+                </p>
+                <InstallCommand command="slidesk plugin install @YOUR_USER_SLUG/YOUR_PLUGIN" />
+                <p className="text-muted-foreground">
+                  Write your <Code>plugin.json</Code> like this:
+                </p>
+                <CodeBlock
+                  code={PLUGIN_JSON}
+                  language="json"
+                  filename="plugin.json"
+                />
+                <p className="text-sm text-muted-foreground">
+                  The <Code>README.md</Code> is used as the description on your
+                  SliDesk.link page.
+                </p>
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="theme">
+              <AccordionTrigger>Publish a theme</AccordionTrigger>
+              <AccordionContent className="space-y-4">
+                <InstallCommand command="slidesk theme push YOUR_THEME" />
+                <p className="text-muted-foreground">
+                  Create a <Code>README.md</Code> in your folder to add a
+                  description. To add previews, create a <Code>preview</Code>{" "}
+                  sub-directory with <Code>.webp</Code> images (width 320px).
+                </p>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
         </Section>
       </main>
     </>
