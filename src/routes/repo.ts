@@ -13,12 +13,14 @@ const FORGES: Record<string, "github" | "gitlab" | "forgejo"> = {
 // a file or folder name; addons are named @owner__name
 const NAME = "[\\w@-][\\w.@-]*";
 // the text of a talk, as in the playground, and its pictures, fonts and media;
-// the templates and themes, whose files slidesk lists itself (scripts run in
-// the sandboxed page only); never a plugin nor a component, which name files
-// to read or run code while the talk is built
+// the templates and themes, whose files slidesk lists itself, and the plugins
+// of the talk or of a theme: their plugin.json, scripts and HTML (slidesk reads
+// only files of the talk for them, and their scripts run in the sandboxed page
+// only); never a component (.mjs), which runs while the talk is built
 const ALLOWED = new RegExp(
   `^(${NAME}/)*(${NAME}\\.(md|sdf|css|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|mp3|mp4|webm)|[\\w-]+\\.lang\\.json|slidesk\\.toml)$` +
-    `|^(templates|themes)/(?!(.*/)?plugins/)(${NAME}/)*${NAME}\\.(sdt|js)$`,
+    `|^(templates|themes)/(?!(.*/)?plugins/)(${NAME}/)*${NAME}\\.(sdt|js)$` +
+    `|^(themes/${NAME}/)?plugins/(${NAME}/)+(plugin\\.json|${NAME}\\.(js|html))$`,
 );
 const MAX_FILES = 300;
 // ponytail: up to MAX_KEPT talks this big stay in memory 50 min; cap the

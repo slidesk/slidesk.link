@@ -65,10 +65,14 @@ describe("talkFiles", () => {
     );
     expect(talk.dir).toBe("prez");
     expect(talk.file).toBe("");
-    expect(Object.keys(talk.files).sort()).toEqual(["img/a.png", "main.md"]);
+    expect(Object.keys(talk.files).sort()).toEqual([
+      "img/a.png",
+      "main.md",
+      "plugins/p/plugin.json",
+    ]);
   });
 
-  test("keeps templates and themes, never a plugin's script", async () => {
+  test("keeps templates, themes and plugins, never a component", async () => {
     const talk = await talkFiles(
       await gz({
         "r/main.md": "## hi",
@@ -79,15 +83,23 @@ describe("talkFiles", () => {
         "r/themes/t/plugins/p/p.js": "",
         "r/plugins/@o__p/p.js": "",
         "r/plugins/@o__p/plugin.json": "{}",
+        "r/plugins/@o__p/foot.html": "",
+        "r/plugins/@o__p/other.json": "{}",
+        "r/plugins/@o__p/hook.mjs": "",
+        "r/components/c.mjs": "",
         "r/x.js": "",
       }),
       "",
     );
     expect(Object.keys(talk.files).sort()).toEqual([
       "main.md",
+      "plugins/@o__p/foot.html",
+      "plugins/@o__p/p.js",
+      "plugins/@o__p/plugin.json",
       "templates/@o__split/split.css",
       "templates/@o__split/split.js",
       "templates/@o__split/split.sdt",
+      "themes/t/plugins/p/p.js",
       "themes/t/theme.css",
     ]);
   });
@@ -132,6 +144,24 @@ describe("GET /render/*", () => {
       404,
     );
     expect(fetched.length).toBe(1);
+  });
+
+  test("builds the talk with its plugins", async () => {
+    forge({
+      "r/main.md": "## hi",
+      "r/plugins/p/plugin.json": JSON.stringify({
+        addScripts: ["plugins/p/p.js"],
+        addHTMLFromFiles: ["plugins/p/foot.html"],
+      }),
+      "r/plugins/p/p.js": "console.log('p')",
+      "r/plugins/p/foot.html": "<footer>from plugin</footer>",
+    });
+    const page = await (await get("/render/github.com/o/plug/")).text();
+    expect(page).toContain("plugins/p/p.js");
+    expect(page).toContain("from plugin");
+    expect((await get("/render/github.com/o/plug/plugins/p/p.js")).status).toBe(
+      200,
+    );
   });
 
   test("adds the trailing slash the relative URLs need", async () => {
