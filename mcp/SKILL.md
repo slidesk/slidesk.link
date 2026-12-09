@@ -5,7 +5,9 @@ description: >-
   from the SliDesk.link hub. Use when a user wants to add a capability to a
   SliDesk presentation (e.g. Mermaid diagrams, syntax highlighting, a theme, a
   slide template), asks "is there a SliDesk plugin/theme for X", or wants to
-  browse/install community addons. Requires the `slidesk-addons` MCP server.
+  browse/install community addons, or to see a talk: a playground link for
+  files just written, a link to a talk in a public repository. Requires the
+  `slidesk-addons` MCP server.
 ---
 
 # SliDesk addons
@@ -19,7 +21,8 @@ SliDesk presentations are extended with four kinds of addon from the
 - **template** — ready-made slide layouts
 
 This skill uses the `slidesk-addons` MCP server. Its tools:
-`search_addons`, `get_addon`, `get_install_command`, `install_addon`.
+`search_addons`, `get_addon`, `get_install_command`, `install_addon`, and
+`preview_talk`, `render_link` to show a talk.
 
 ## Workflow
 
@@ -41,6 +44,19 @@ This skill uses the `slidesk-addons` MCP server. Its tools:
    - On the **remote (HTTP)** server it returns the exact command for the user
      to run themselves — relay it and tell them to run it in their SliDesk
      project. `get_install_command` does the same on demand.
+
+## Show a talk
+
+- **Files just written** → `preview_talk({ files })`: `files` maps paths to
+  text, `main.md` required, plus `components/*.mjs`, `themes/<t>/…`,
+  `templates/<t>/…`, `plugins/<p>/…`, `*.lang.json` as needed. It returns a
+  playground link: the slides, editable, built in the browser. Give the link
+  to the user; the files travel in its `#fragment`, nothing is stored. Text
+  only: pictures are not carried, link them by URL.
+- **A talk in a public repository** on GitHub, GitLab or Codeberg →
+  `render_link({ host, repo, ref?, folder? })` returns
+  `https://slidesk.link/render/<host>/<repo>[@ref]/<folder>`, full page. The
+  folder is the one holding `main.md`.
 
 ## Guidance
 

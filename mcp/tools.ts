@@ -1,5 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { fragmentOf } from "../client/src/lib/share";
+import { parse } from "../client/src/lib/talk/forge";
 
 export const KINDS = ["plugin", "component", "theme", "template"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -11,6 +13,9 @@ const PLURAL: Record<Kind, string> = {
 };
 
 const NAME_RE = /^[A-Za-z0-9_-]+$/;
+// a talk previewed from a link, as big as the playground takes it
+const MAX_FILES = 50;
+const MAX_CHARS = 256 * 1024;
 const kindSchema = z.enum(KINDS);
 const nameSchema = z
   .string()
@@ -163,6 +168,74 @@ export function registerAddonTools(
       } catch (e) {
         return errorText(`get_addon failed: ${(e as Error).message}`);
       }
+    },
+  );
+
+  server.registerTool(
+    "preview_talk",
+    {
+      title: "Preview a SliDesk talk",
+      description:
+        "Return a link to the SliDesk.link playground showing a talk: its slides, " +
+        "editable, built in the browser, nothing installed. Give main.md and the " +
+        "other text files of the talk (components/x.mjs, themes/t/theme.css, " +
+        "templates/t/t.sdt, plugins/p/plugin.json, en.lang.json…). The files " +
+        "travel in the #fragment of the link: nothing is stored on the server.",
+      inputSchema: {
+        files: z
+          .record(z.string(), z.string())
+          .refine((f) => typeof f["main.md"] === "string", "needs main.md")
+          .refine(
+            (f) => Object.keys(f).length <= MAX_FILES,
+            `at most ${MAX_FILES} files`,
+          )
+          .refine(
+            (f) =>
+              Object.values(f).reduce((n, t) => n + t.length, 0) <= MAX_CHARS,
+            `at most ${MAX_CHARS / 1024} KB of text`,
+          )
+          .describe("The files of the talk by path, main.md included."),
+      },
+    },
+    async ({ files }) =>
+      text(`${publicBase}/playground#${await fragmentOf(files)}`),
+  );
+
+  server.registerTool(
+    "render_link",
+    {
+      title: "Link to a talk in a repository",
+      description:
+        "Return the SliDesk.link URL showing the talk of a public repository on " +
+        "GitHub, GitLab or Codeberg, built in the browser of whoever opens it. " +
+        "The talk is the folder holding main.md (or main.sdf). The repository " +
+        "is not checked: the page says what is wrong when opened.",
+      inputSchema: {
+        host: z.enum(["github.com", "gitlab.com", "codeberg.org"]),
+        repo: z.string().describe("owner/repo; on GitLab group/…/repo"),
+        ref: z
+          .string()
+          .optional()
+          .describe("Branch, tag or commit; the default branch when omitted."),
+        folder: z
+          .string()
+          .optional()
+          .describe(
+            "Folder of the talk in the repository; its root when omitted.",
+          ),
+      },
+    },
+    async ({ host, repo, ref, folder }) => {
+      const at = `${repo.replace(/^\/+|\/+$/g, "")}${ref ? `@${ref}` : ""}`;
+      const rest = (folder ?? "").replace(/^\/+|\/+$/g, "");
+      const path = [host, at, host === "gitlab.com" ? "-" : "", rest]
+        .filter(Boolean)
+        .join("/");
+      return parse(path)
+        ? text(`${publicBase}/render/${path}`)
+        : errorText(
+            `Not a repository and folder SliDesk.link can read: ${path}`,
+          );
     },
   );
 

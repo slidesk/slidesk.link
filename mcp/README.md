@@ -1,7 +1,7 @@
 # SliDesk Addons — MCP server
 
 An [MCP](https://modelcontextprotocol.io) server that lets AI agents browse the
-SliDesk.link addon hub and install addons. It ships in two flavors that share
+SliDesk.link addon hub, install addons and show talks. It ships in two flavors that share
 the same tools (`mcp/tools.ts`):
 
 - **HTTP (exposed by the deployed server)** — `mcp/elysia.ts`, mounted in the
@@ -19,6 +19,8 @@ the same tools (`mcp/tools.ts`):
 | `get_addon(kind, user, slug)` | Details for one addon (description, downloads, command, URL). |
 | `get_install_command(kind, user, slug)` | The install command as a string. |
 | `install_addon(kind, user, slug, cwd?)` | **HTTP:** returns the command to run locally. **stdio:** runs `slidesk <kind> install @user/slug` in `cwd`. |
+| `preview_talk(files)` | A playground link showing the talk: its text files, `main.md` included, in the link's `#fragment`. Nothing is stored. |
+| `render_link(host, repo, ref?, folder?)` | The `/render/…` URL of a talk in a public GitHub, GitLab or Codeberg repository. |
 
 ## HTTP transport (server-exposed)
 

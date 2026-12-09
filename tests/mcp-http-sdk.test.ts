@@ -41,13 +41,15 @@ describe("the official SDK client", () => {
     expect(client.getInstructions()).toContain("search_addons");
   });
 
-  test("lists the four tools", async () => {
+  test("lists the six tools", async () => {
     const { tools } = await client.listTools();
 
     expect(tools.map((t) => t.name).sort()).toEqual([
       "get_addon",
       "get_install_command",
       "install_addon",
+      "preview_talk",
+      "render_link",
       "search_addons",
     ]);
   });

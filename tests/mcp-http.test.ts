@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { talkOf } from "../client/src/lib/share";
 import { mcpRoutes } from "../mcp/elysia";
 import { SKILL_MARKDOWN } from "../mcp/skill";
 
@@ -96,6 +97,8 @@ describe("POST /mcp — no session to lose", () => {
       "get_addon",
       "get_install_command",
       "install_addon",
+      "preview_talk",
+      "render_link",
       "search_addons",
     ]);
   });
@@ -109,7 +112,7 @@ describe("POST /mcp — no session to lose", () => {
     );
 
     expect(status).toBe(200);
-    expect(json.result.tools).toHaveLength(4);
+    expect(json.result.tools).toHaveLength(6);
   });
 
   test("issues no session id at all", async () => {
@@ -231,6 +234,60 @@ describe("POST /mcp — the tools", () => {
       "slug",
       "user",
     ]);
+  });
+});
+
+describe("POST /mcp — talks", () => {
+  const call = async (name: string, args: unknown) =>
+    (
+      await rpc({
+        jsonrpc: "2.0",
+        id: 7,
+        method: "tools/call",
+        params: { name, arguments: args },
+      })
+    ).json.result;
+
+  test("preview_talk links to the playground, the files in the fragment", async () => {
+    const files = {
+      "main.md": "## Hi",
+      "components/up.mjs": "export default (d) => d",
+    };
+    const { content } = await call("preview_talk", { files });
+    const url = new URL(content[0].text);
+    expect(url.origin + url.pathname).toBe(`${PUBLIC}/playground`);
+    expect(await talkOf(url.hash)).toEqual(files);
+  });
+
+  test("preview_talk wants a main.md", async () => {
+    const result = await call("preview_talk", { files: { "a.md": "x" } });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("needs main.md");
+  });
+
+  test("render_link builds the URL of each forge", async () => {
+    const link = async (args: unknown) =>
+      (await call("render_link", args)).content[0].text;
+    expect(
+      await link({ host: "github.com", repo: "slidesk/talk-slidesk" }),
+    ).toBe(`${PUBLIC}/render/github.com/slidesk/talk-slidesk`);
+    expect(
+      await link({
+        host: "codeberg.org",
+        repo: "o/r",
+        ref: "v1",
+        folder: "/talks/a/",
+      }),
+    ).toBe(`${PUBLIC}/render/codeberg.org/o/r@v1/talks/a`);
+    expect(
+      await link({ host: "gitlab.com", repo: "g/sub/r", folder: "t" }),
+    ).toBe(`${PUBLIC}/render/gitlab.com/g/sub/r/-/t`);
+    const bad = await call("render_link", {
+      host: "github.com",
+      repo: "o/r",
+      folder: "../x",
+    });
+    expect(bad.isError).toBe(true);
   });
 });
 
