@@ -19,13 +19,15 @@ export const talkTitle = (html: string) =>
     .replace(/&amp;/g, "&")
     .trim() || "A SliDesk presentation";
 
+const MATOMO = `<script>var _paq=window._paq=window._paq||[];_paq.push(['trackPageView']);_paq.push(['enableLinkTracking']);(function(){var u="//matomo.gouz.dev/";_paq.push(['setTrackerUrl',u+'matomo.php']);_paq.push(['setSiteId','9']);var d=document,g=d.createElement('script');g.async=true;g.src=u+'matomo.js';d.head.appendChild(g);})();</script>`;
+
 const BADGE = `<a href="${HOST}" target="_blank" rel="noopener" style="position:fixed;right:8px;bottom:6px;z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:#0f0f1acc;padding:2px 8px;border-radius:9px;text-decoration:none;opacity:.45" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=.45">Presented with SliDesk</a>`;
 
-/** Link previews (Open Graph) and a small "Presented with SliDesk" link. */
+/** Link previews (Open Graph), Matomo and a small "Presented with SliDesk" link. */
 export const decorate = (html: string, uuid: string) => {
   const title = escapeXml(talkTitle(html));
   const url = `${HOST}/s/${uuid}/`;
-  const meta = `<meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:url" content="${url}"><meta property="og:image" content="${HOST}/s/${uuid}/__og.png"><meta property="og:site_name" content="SliDesk.link"><meta name="twitter:card" content="summary_large_image">`;
+  const meta = `<meta property="og:type" content="website"><meta property="og:title" content="${title}"><meta property="og:url" content="${url}"><meta property="og:image" content="${HOST}/s/${uuid}/__og.png"><meta property="og:site_name" content="SliDesk.link"><meta name="twitter:card" content="summary_large_image">${MATOMO}`;
   const head = html.includes("</head>")
     ? html.replace("</head>", `${meta}</head>`)
     : meta + html;
